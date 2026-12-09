@@ -176,8 +176,8 @@ class HomeActivity : ComponentActivity() {
 
 @Composable
 private fun LandscapeLauncherScreen(
-    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, isDefaultHome: Boolean,
-    onToggleLandscape: (Boolean) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
+    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, isDefaultHome: Boolean, landscapeRotation: Int,
+    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
     onRefreshApps: () -> Unit, onLaunchApp: (String) -> Unit
 ) {
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101820)) {
