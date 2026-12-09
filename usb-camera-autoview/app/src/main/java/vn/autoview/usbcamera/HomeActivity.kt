@@ -48,6 +48,7 @@ class HomeActivity : ComponentActivity() {
         enterImmersiveMode()
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
         landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
+        applyActivityOrientation()
         apps = loadApps()
         setContent {
             LandscapeLauncherScreen(
@@ -72,6 +73,7 @@ class HomeActivity : ComponentActivity() {
         canWriteSettings = Settings.System.canWrite(this)
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
         landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
+        applyActivityOrientation()
         if (forceLandscape && canWriteSettings) applyLandscape()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             isDefaultHome = getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
@@ -94,6 +96,7 @@ class HomeActivity : ComponentActivity() {
             restoreRotation()
             prefs.edit().putBoolean(KEY_FORCE, false).apply()
             forceLandscape = false
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
     }
 
@@ -101,10 +104,17 @@ class HomeActivity : ComponentActivity() {
         if (rotation != 1 && rotation != 3) return
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_LANDSCAPE_ROTATION, rotation).apply()
         landscapeRotation = rotation
+        applyActivityOrientation()
         if (forceLandscape && canWriteSettings) applyLandscape()
     }
 
+    private fun applyActivityOrientation() {
+        requestedOrientation = if (landscapeRotation == 3) ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
+
     private fun applyLandscape() {
+        applyActivityOrientation()
         if (!Settings.System.canWrite(this)) return
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         runCatching {
@@ -189,6 +199,10 @@ private fun LandscapeLauncherScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Ép xoay ngang", color = Color.White, modifier = Modifier.weight(1f))
                     Switch(checked = forceLandscape, onCheckedChange = onToggleLandscape)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onSelectRotation(1) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (landscapeRotation == 1) Color(0xFF67D5C2) else Color.White)) { Text("◀ 90°") }
+                    OutlinedButton(onClick = { onSelectRotation(3) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (landscapeRotation == 3) Color(0xFF67D5C2) else Color.White)) { Text("270° ▶") }
                 }
                 if (!canWriteSettings) {
                     Button(onClick = onGrantSettings, modifier = Modifier.fillMaxWidth()) { Text("CẤP QUYỀN") }
