@@ -31,25 +31,29 @@ private const val KEY_FORCE = "force_landscape"
 private const val KEY_SAVED = "saved_rotation"
 private const val KEY_SAVED_ACCEL = "saved_accelerometer"
 private const val KEY_HAS_SAVED = "has_saved_rotation"
+private const val KEY_LANDSCAPE_ROTATION = "landscape_rotation"
 private data class LauncherApp(val label: String, val packageName: String)
 
 class HomeActivity : ComponentActivity() {
     private val homeRoleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshHomeState() }
     private var forceLandscape by mutableStateOf(false)
+    private var landscapeRotation by mutableIntStateOf(1)
     private var canWriteSettings by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
     private var apps by mutableStateOf(emptyList<LauncherApp>())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         enterImmersiveMode()
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
+        landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
         apps = loadApps()
         setContent {
             LandscapeLauncherScreen(
-                apps, forceLandscape, canWriteSettings, isDefaultHome,
+                apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation,
                 onToggleLandscape = { setLandscapeMode(it) },
+                onSelectRotation = { setLandscapeDirection(it) },
                 onGrantSettings = { openWriteSettings() },
                 onSetDefaultHome = { requestDefaultHome() },
                 onRefreshApps = { apps = loadApps() },
@@ -67,6 +71,7 @@ class HomeActivity : ComponentActivity() {
     private fun refreshHomeState() {
         canWriteSettings = Settings.System.canWrite(this)
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
+        landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
         if (forceLandscape && canWriteSettings) applyLandscape()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             isDefaultHome = getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
@@ -92,6 +97,13 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    private fun setLandscapeDirection(rotation: Int) {
+        if (rotation != 1 && rotation != 3) return
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_LANDSCAPE_ROTATION, rotation).apply()
+        landscapeRotation = rotation
+        if (forceLandscape && canWriteSettings) applyLandscape()
+    }
+
     private fun applyLandscape() {
         if (!Settings.System.canWrite(this)) return
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -103,7 +115,7 @@ class HomeActivity : ComponentActivity() {
                     .putBoolean(KEY_HAS_SAVED, true).commit()
             }
             Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
-            Settings.System.putInt(contentResolver, Settings.System.USER_ROTATION, 1)
+            Settings.System.putInt(contentResolver, Settings.System.USER_ROTATION, prefs.getInt(KEY_LANDSCAPE_ROTATION, 1))
         }
     }
 
