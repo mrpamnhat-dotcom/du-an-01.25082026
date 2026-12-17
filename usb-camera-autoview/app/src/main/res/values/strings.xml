@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Landscape Launcher</string>
+    <string name="rotation_service_description">Theo dõi ứng dụng đang mở để áp dụng hướng xoay riêng đã chọn.</string>
+</resources>
