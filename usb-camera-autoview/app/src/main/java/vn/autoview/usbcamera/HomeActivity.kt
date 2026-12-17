@@ -64,7 +64,7 @@ class HomeActivity : ComponentActivity() {
                 apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation, gameReverse,
                 onToggleLandscape = { setLandscapeMode(it) },
                 onSelectRotation = { setLandscapeDirection(it) },
-                onGameReverseChange = { setGameReverse(it) },
+                onGameReverseChange = { persistGameReverse(it) },
                 onGrantSettings = { openWriteSettings() },
                 onSetDefaultHome = { requestDefaultHome() },
                 onRefreshApps = { apps = loadApps() },
@@ -84,6 +84,7 @@ class HomeActivity : ComponentActivity() {
         canWriteSettings = Settings.System.canWrite(this)
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
         landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
+        gameReverse = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_GAME_REVERSE, true)
         applyActivityOrientation()
         if (forceLandscape && canWriteSettings) applyLandscape()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -119,7 +120,7 @@ class HomeActivity : ComponentActivity() {
         if (forceLandscape && canWriteSettings) applyLandscape()
     }
 
-    private fun setGameReverse(enabled: Boolean) {
+    private fun persistGameReverse(enabled: Boolean) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_GAME_REVERSE, enabled).apply()
         gameReverse = enabled
     }
