@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,6 +54,9 @@ class HomeActivity : ComponentActivity() {
         applyActivityOrientation()
         apps = loadApps()
         setContent {
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            val scheme = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
+            MaterialTheme(colorScheme = scheme) {
             LandscapeLauncherScreen(
                 apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation,
                 onToggleLandscape = { setLandscapeMode(it) },
@@ -60,6 +66,7 @@ class HomeActivity : ComponentActivity() {
                 onRefreshApps = { apps = loadApps() },
                 onLaunchApp = { launchApp(it) }
             )
+            }
         }
     }
 
@@ -170,6 +177,8 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun launchApp(packageName: String) {
+        // Re-apply selected global display direction immediately before opening another app.
+        if (forceLandscape && Settings.System.canWrite(this)) applyLandscape()
         packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
     }
 
@@ -190,50 +199,89 @@ private fun LandscapeLauncherScreen(
     onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
     onRefreshApps: () -> Unit, onLaunchApp: (String) -> Unit
 ) {
-    Surface(Modifier.fillMaxSize(), color = Color(0xFF101820)) {
-        Row(Modifier.fillMaxSize().padding(22.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("LANDSCAPE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("LAUNCHER", color = Color(0xFF67D5C2), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Luôn cố định màn hình ngang", color = Color(0xFFB8C7D2), fontSize = 13.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ép xoay ngang", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = forceLandscape, onCheckedChange = onToggleLandscape)
+    val colors = MaterialTheme.colorScheme
+    var showInfo by remember { mutableStateOf(false) }
+    Surface(Modifier.fillMaxSize(), color = colors.background) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(Modifier.width(252.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                        Text("↗", color = colors.onPrimaryContainer, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column {
+                        Text("LANDSCAPE", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Text("LAUNCHER", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onSelectRotation(1) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (landscapeRotation == 1) Color(0xFF67D5C2) else Color.White)) { Text("◀ 90°") }
-                    OutlinedButton(onClick = { onSelectRotation(3) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = if (landscapeRotation == 3) Color(0xFF67D5C2) else Color.White)) { Text("270° ▶") }
+                Spacer(Modifier.height(4.dp))
+                Text("Không gian của bạn", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Màn hình ngang · Truy cập nhanh", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Khóa xoay ngang", fontWeight = FontWeight.SemiBold)
+                                Text(if (forceLandscape) "Đang bật" else "Đang tắt", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = forceLandscape, onCheckedChange = onToggleLandscape)
+                        }
+                        HorizontalDivider(color = colors.outlineVariant)
+                        Text("Hướng hiển thị", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = landscapeRotation == 1, onClick = { onSelectRotation(1) }, label = { Text("◀ 90°") })
+                            FilterChip(selected = landscapeRotation == 3, onClick = { onSelectRotation(3) }, label = { Text("270° ▶") })
+                        }
+                        if (!canWriteSettings) {
+                            Button(onClick = onGrantSettings, modifier = Modifier.fillMaxWidth()) { Text("Cấp quyền xoay hệ thống") }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF269B70)))
+                                Text("Đã có quyền điều khiển xoay", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
-                if (!canWriteSettings) {
-                    Button(onClick = onGrantSettings, modifier = Modifier.fillMaxWidth()) { Text("CẤP QUYỀN") }
-                    Text("Cần quyền sửa cài đặt hệ thống để giữ hướng ngang ở các ứng dụng hỗ trợ xoay.", color = Color(0xFFFFD27A), fontSize = 11.sp)
-                } else Text("Quyền xoay hệ thống: OK", color = Color(0xFF67D5C2), fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onSetDefaultHome, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isDefaultHome) "ĐÃ LÀ HOME MẶC ĐỊNH" else "ĐẶT LÀM HOME")
+                OutlinedButton(onClick = onSetDefaultHome, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isDefaultHome) "✓ Launcher mặc định" else "Đặt làm Launcher mặc định")
                 }
-                Text("Ứng dụng tự khóa chiều dọc vẫn có thể không xoay ngang.", color = Color(0xFF8FA1AE), fontSize = 11.sp)
+                TextButton(onClick = { showInfo = !showInfo }, modifier = Modifier.align(Alignment.Start)) {
+                    Text(if (showInfo) "Ẩn thông tin" else "Thông tin & lưu ý")
+                }
+                if (showInfo) {
+                    Text("Một số trò chơi tự khóa hướng màn hình. Android hoặc chính trò chơi có thể ghi đè hướng xoay đã chọn.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("ỨNG DỤNG", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${apps.size} ứng dụng", color = Color(0xFF8FA1AE), fontSize = 12.sp)
+                        Text("Ứng dụng", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(apps.size.toString() + " ứng dụng đã sẵn sàng", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = onRefreshApps) { Text("LÀM MỚI", color = Color(0xFF67D5C2)) }
+                    FilledTonalButton(onClick = onRefreshApps) { Text("Làm mới") }
                 }
-                Spacer(Modifier.height(10.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 135.dp), modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(apps) { app ->
-                        Column(
-                            Modifier.height(76.dp).background(Color(0xFF243746), RoundedCornerShape(14.dp))
-                                .clickable { onLaunchApp(app.packageName) }.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(app.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                Spacer(Modifier.height(14.dp))
+                if (apps.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Chưa tìm thấy ứng dụng", color = colors.onSurfaceVariant) }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 142.dp), modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(apps, key = { it.packageName }) { app ->
+                            Card(
+                                modifier = Modifier.height(76.dp).clickable { onLaunchApp(app.packageName) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer)
+                            ) {
+                                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(colors.secondaryContainer), contentAlignment = Alignment.Center) {
+                                        Text(app.label.take(1).uppercase(), color = colors.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
                 }
