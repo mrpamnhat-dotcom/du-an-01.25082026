@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -223,7 +224,7 @@ private fun LandscapeLauncherScreen(
     var showInfo by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Column(Modifier.width(252.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.width(252.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                         Text("↗", color = colors.onPrimaryContainer, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -251,6 +252,15 @@ private fun LandscapeLauncherScreen(
                             FilterChip(selected = landscapeRotation == 1, onClick = { onSelectRotation(1) }, label = { Text("◀ 90°") })
                             FilterChip(selected = landscapeRotation == 3, onClick = { onSelectRotation(3) }, label = { Text("270° ▶") })
                         }
+                        OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (accessibilityEnabled) "✓ Trợ năng đã bật" else "Bật dịch vụ Trợ năng")
+                        }
+                        Text(
+                            if (accessibilityEnabled) "Đã bật điều khiển xoay theo ứng dụng"
+                            else "Bật dịch vụ này trong cài đặt Trợ năng Android",
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
                         HorizontalDivider(color = colors.outlineVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -267,15 +277,6 @@ private fun LandscapeLauncherScreen(
                                 Text("Đã có quyền điều khiển xoay", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                         }
-                        OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (accessibilityEnabled) "✓ Trợ năng đã bật" else "Bật dịch vụ Trợ năng")
-                        }
-                        Text(
-                            if (accessibilityEnabled) "Đã bật điều khiển xoay theo ứng dụng"
-                            else "Cần bật “Điều khiển xoay theo ứng dụng” trong phần Trợ năng của Android",
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
-                        )
                     }
                 }
                 Spacer(Modifier.weight(1f))
