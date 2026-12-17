@@ -35,12 +35,14 @@ private const val KEY_SAVED = "saved_rotation"
 private const val KEY_SAVED_ACCEL = "saved_accelerometer"
 private const val KEY_HAS_SAVED = "has_saved_rotation"
 private const val KEY_LANDSCAPE_ROTATION = "landscape_rotation"
+private const val KEY_GAME_REVERSE = "game_reverse_rotation"
 private data class LauncherApp(val label: String, val packageName: String)
 
 class HomeActivity : ComponentActivity() {
     private val homeRoleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshHomeState() }
     private var forceLandscape by mutableStateOf(false)
     private var landscapeRotation by mutableIntStateOf(1)
+    private var gameReverse by mutableStateOf(true)
     private var canWriteSettings by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
     private var apps by mutableStateOf(emptyList<LauncherApp>())
@@ -51,6 +53,7 @@ class HomeActivity : ComponentActivity() {
         enterImmersiveMode()
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
         landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
+        gameReverse = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_GAME_REVERSE, true)
         applyActivityOrientation()
         apps = loadApps()
         setContent {
@@ -58,9 +61,10 @@ class HomeActivity : ComponentActivity() {
             val scheme = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = scheme) {
             LandscapeLauncherScreen(
-                apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation,
+                apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation, gameReverse,
                 onToggleLandscape = { setLandscapeMode(it) },
                 onSelectRotation = { setLandscapeDirection(it) },
+                onGameReverseChange = { setGameReverse(it) },
                 onGrantSettings = { openWriteSettings() },
                 onSetDefaultHome = { requestDefaultHome() },
                 onRefreshApps = { apps = loadApps() },
@@ -113,6 +117,11 @@ class HomeActivity : ComponentActivity() {
         landscapeRotation = rotation
         applyActivityOrientation()
         if (forceLandscape && canWriteSettings) applyLandscape()
+    }
+
+    private fun setGameReverse(enabled: Boolean) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_GAME_REVERSE, enabled).apply()
+        gameReverse = enabled
     }
 
     private fun applyActivityOrientation() {
@@ -177,8 +186,14 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun launchApp(packageName: String) {
-        // Re-apply selected global display direction immediately before opening another app.
-        if (forceLandscape && Settings.System.canWrite(this)) applyLandscape()
+        // Keep launcher orientation, optionally rotate launched apps 180 degrees.
+        if (forceLandscape && Settings.System.canWrite(this)) {
+            applyLandscape()
+            if (gameReverse) runCatching {
+                Settings.System.putInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
+                Settings.System.putInt(contentResolver, Settings.System.USER_ROTATION, if (landscapeRotation == 1) 3 else 1)
+            }
+        }
         packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
     }
 
@@ -195,8 +210,8 @@ class HomeActivity : ComponentActivity() {
 
 @Composable
 private fun LandscapeLauncherScreen(
-    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, isDefaultHome: Boolean, landscapeRotation: Int,
-    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
+    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, isDefaultHome: Boolean, landscapeRotation: Int, gameReverse: Boolean,
+    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGameReverseChange: (Boolean) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
     onRefreshApps: () -> Unit, onLaunchApp: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -230,6 +245,14 @@ private fun LandscapeLauncherScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = landscapeRotation == 1, onClick = { onSelectRotation(1) }, label = { Text("◀ 90°") })
                             FilterChip(selected = landscapeRotation == 3, onClick = { onSelectRotation(3) }, label = { Text("270° ▶") })
+                        }
+                        HorizontalDivider(color = colors.outlineVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Đảo chiều game 180°", fontWeight = FontWeight.SemiBold)
+                                Text("Giữ nguyên chiều Launcher", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = gameReverse, onCheckedChange = onGameReverseChange)
                         }
                         if (!canWriteSettings) {
                             Button(onClick = onGrantSettings, modifier = Modifier.fillMaxWidth()) { Text("Cấp quyền xoay hệ thống") }
