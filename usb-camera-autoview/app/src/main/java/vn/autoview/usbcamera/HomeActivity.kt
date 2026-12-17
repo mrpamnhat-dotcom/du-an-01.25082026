@@ -44,6 +44,7 @@ class HomeActivity : ComponentActivity() {
     private var landscapeRotation by mutableIntStateOf(1)
     private var gameReverse by mutableStateOf(true)
     private var canWriteSettings by mutableStateOf(false)
+    private var accessibilityEnabled by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
     private var apps by mutableStateOf(emptyList<LauncherApp>())
 
@@ -61,11 +62,12 @@ class HomeActivity : ComponentActivity() {
             val scheme = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = scheme) {
             LandscapeLauncherScreen(
-                apps, forceLandscape, canWriteSettings, isDefaultHome, landscapeRotation, gameReverse,
+                apps, forceLandscape, canWriteSettings, accessibilityEnabled, isDefaultHome, landscapeRotation, gameReverse,
                 onToggleLandscape = { setLandscapeMode(it) },
                 onSelectRotation = { setLandscapeDirection(it) },
                 onGameReverseChange = { persistGameReverse(it) },
                 onGrantSettings = { openWriteSettings() },
+                onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onSetDefaultHome = { requestDefaultHome() },
                 onRefreshApps = { apps = loadApps() },
                 onLaunchApp = { launchApp(it) }
@@ -82,6 +84,8 @@ class HomeActivity : ComponentActivity() {
 
     private fun refreshHomeState() {
         canWriteSettings = Settings.System.canWrite(this)
+        accessibilityEnabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.contains("$packageName/${RotationAccessibilityService::class.java.name}", ignoreCase = true) == true
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
         landscapeRotation = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LANDSCAPE_ROTATION, 1)
         gameReverse = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_GAME_REVERSE, true)
@@ -211,8 +215,8 @@ class HomeActivity : ComponentActivity() {
 
 @Composable
 private fun LandscapeLauncherScreen(
-    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, isDefaultHome: Boolean, landscapeRotation: Int, gameReverse: Boolean,
-    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGameReverseChange: (Boolean) -> Unit, onGrantSettings: () -> Unit, onSetDefaultHome: () -> Unit,
+    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, accessibilityEnabled: Boolean, isDefaultHome: Boolean, landscapeRotation: Int, gameReverse: Boolean,
+    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGameReverseChange: (Boolean) -> Unit, onGrantSettings: () -> Unit, onOpenAccessibility: () -> Unit, onSetDefaultHome: () -> Unit,
     onRefreshApps: () -> Unit, onLaunchApp: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -263,6 +267,15 @@ private fun LandscapeLauncherScreen(
                                 Text("Đã có quyền điều khiển xoay", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                         }
+                        OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (accessibilityEnabled) "✓ Trợ năng đã bật" else "Bật dịch vụ Trợ năng")
+                        }
+                        Text(
+                            if (accessibilityEnabled) "Đã bật điều khiển xoay theo ứng dụng"
+                            else "Cần bật “Điều khiển xoay theo ứng dụng” trong phần Trợ năng của Android",
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
                 Spacer(Modifier.weight(1f))
