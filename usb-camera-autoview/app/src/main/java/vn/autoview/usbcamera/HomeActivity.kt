@@ -46,6 +46,7 @@ class HomeActivity : ComponentActivity() {
     private var landscapeRotation by mutableIntStateOf(1)
     private var gameReverse by mutableStateOf(true)
     private var canWriteSettings by mutableStateOf(false)
+    private var canDrawOverlay by mutableStateOf(false)
     private var accessibilityEnabled by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
     private var apps by mutableStateOf(emptyList<LauncherApp>())
@@ -64,11 +65,12 @@ class HomeActivity : ComponentActivity() {
             val scheme = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = scheme) {
             LandscapeLauncherScreen(
-                apps, forceLandscape, canWriteSettings, accessibilityEnabled, isDefaultHome, landscapeRotation, gameReverse,
+                apps, forceLandscape, canWriteSettings, canDrawOverlay, accessibilityEnabled, isDefaultHome, landscapeRotation, gameReverse,
                 onToggleLandscape = { setLandscapeMode(it) },
                 onSelectRotation = { setLandscapeDirection(it) },
                 onGameReverseChange = { persistGameReverse(it) },
                 onGrantSettings = { openWriteSettings() },
+                onGrantOverlay = { openOverlaySettings() },
                 onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onSetDefaultHome = { requestDefaultHome() },
                 onRefreshApps = { apps = loadApps() },
@@ -86,6 +88,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun refreshHomeState() {
         canWriteSettings = Settings.System.canWrite(this)
+        canDrawOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
         accessibilityEnabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.contains("$packageName/${RotationAccessibilityService::class.java.name}", ignoreCase = true) == true
         forceLandscape = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FORCE, false)
@@ -166,6 +169,12 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    private fun openOverlaySettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply { data = android.net.Uri.parse("package:$packageName") })
+        }
+    }
+
     private fun openWriteSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply { data = android.net.Uri.parse("package:$packageName") })
@@ -217,8 +226,8 @@ class HomeActivity : ComponentActivity() {
 
 @Composable
 private fun LandscapeLauncherScreen(
-    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, accessibilityEnabled: Boolean, isDefaultHome: Boolean, landscapeRotation: Int, gameReverse: Boolean,
-    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGameReverseChange: (Boolean) -> Unit, onGrantSettings: () -> Unit, onOpenAccessibility: () -> Unit, onSetDefaultHome: () -> Unit,
+    apps: List<LauncherApp>, forceLandscape: Boolean, canWriteSettings: Boolean, canDrawOverlay: Boolean, accessibilityEnabled: Boolean, isDefaultHome: Boolean, landscapeRotation: Int, gameReverse: Boolean,
+    onToggleLandscape: (Boolean) -> Unit, onSelectRotation: (Int) -> Unit, onGameReverseChange: (Boolean) -> Unit, onGrantSettings: () -> Unit, onGrantOverlay: () -> Unit, onOpenAccessibility: () -> Unit, onSetDefaultHome: () -> Unit,
     onRefreshApps: () -> Unit, onLaunchApp: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -262,6 +271,14 @@ private fun LandscapeLauncherScreen(
                             color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall
                         )
+                        if (!canDrawOverlay) {
+                            OutlinedButton(onClick = onGrantOverlay, modifier = Modifier.fillMaxWidth()) {
+                                Text("Cấp quyền nút xoay nổi")
+                            }
+                            Text("Cho phép Launcher hiển thị nút xoay trên game và ứng dụng.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        } else {
+                            Text("✓ Nút xoay nổi đã được cấp quyền", color = colors.primary, style = MaterialTheme.typography.labelSmall)
+                        }
                         HorizontalDivider(color = colors.outlineVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
